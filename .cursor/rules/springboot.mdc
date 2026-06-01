@@ -1,0 +1,106 @@
+---
+description: Spring Boot 4 + Java 25 conventions for reservation-backend
+alwaysApply: true
+---
+
+# Spring Boot — reservation-backend
+
+## Stack
+
+- **Java 25** (`java.version` in `pom.xml`)
+- **Spring Boot 4.0.6** — WebMVC, Data JPA, PostgreSQL
+- **springdoc-openapi** 3.0.2 (OpenAPI / Swagger UI)
+- Base package: `co.dev.pavacca.reservation`
+
+## Current project layout
+
+```
+reservation-backend/
+├── pom.xml
+├── mvnw, mvnw.cmd
+├── .mvn/wrapper/
+├── src/main/java/co/dev/pavacca/reservation/
+│   └── ReservationBackendApplication.java
+├── src/main/resources/
+│   └── application.properties
+└── src/test/java/co/dev/pavacca/reservation/
+    └── ReservationBackendApplicationTests.java
+```
+
+When adding features, extend under `src/main/java/co/dev/pavacca/reservation/` using layered packages (create only what you need):
+
+| Package | Responsibility |
+|---------|----------------|
+| `config` | `@Configuration`, security, OpenAPI, beans |
+| `controller` | REST endpoints (`@RestController`) |
+| `dto` | Request/response **Java records** |
+| `entity` | JPA `@Entity` classes |
+| `repository` | `JpaRepository` interfaces |
+| `service` | Business logic (`@Service`) |
+| `exception` | Custom exceptions, `@ControllerAdvice`, error DTOs |
+
+Keep tests mirrored under `src/test/java/co/dev/pavacca/reservation/` with the same package names.
+
+## Naming (English only)
+
+- Classes, interfaces, enums, records, methods, fields, and constants: **English**
+- Use `PascalCase` for types, `camelCase` for members, `UPPER_SNAKE_CASE` for constants
+- REST paths: plural nouns, kebab-case (`/api/reservations`)
+- Do not mix Spanish in identifiers; user-facing messages may be localized later if required
+
+## Java 25 & Spring Boot practices
+
+- Prefer **constructor injection** with `private final` dependencies; avoid field injection
+- **DTOs**: always `public record` in `dto` package; use compact constructors for validation when needed
+- **Entities**: JPA classes in `entity`; never expose entities directly from controllers — map to/from DTOs in the service layer
+- **Repositories**: interfaces extending `JpaRepository<Entity, Id>`; no business logic
+- **Services**: `@Service`, `@Transactional` on write operations; keep controllers thin
+- **Controllers**: validate input with `@Valid`; return appropriate `ResponseEntity` and HTTP status codes
+- Use `jakarta.*` APIs (validation, persistence, servlet)
+- Prefer **immutable** data (records, unmodifiable collections) where possible
+- Use `Optional` inside services/repositories, not as request/response body types
+- Centralize error handling with `@RestControllerAdvice` and consistent error response records
+- Document public REST operations with OpenAPI annotations (`@Operation`, `@Schema`) on controllers/DTOs
+- Configuration in `application.properties` or profile-specific files; never commit secrets
+- Write focused unit tests (`@ExtendWith`, mocks) and slice/integration tests (`@WebMvcTest`, `@DataJpaTest`, `@SpringBootTest`) as appropriate
+
+## Javadoc (required)
+
+Every **public** method (including in records, controllers, services, repositories if custom methods) must have up-to-date Javadoc:
+
+- Summary sentence describing behavior
+- `@param` for each parameter
+- `@return` when not `void`
+- `@throws` for documented checked or significant runtime exceptions
+
+Example for a service method:
+
+```java
+/**
+ * Creates a reservation for the given request after validating availability.
+ *
+ * @param request validated reservation data
+ * @return the created reservation details
+ * @throws ReservationConflictException if the slot is already booked
+ */
+public ReservationResponse createReservation(CreateReservationRequest request) { ... }
+```
+
+## DTO example (record)
+
+```java
+public record CreateReservationRequest(
+        @NotNull Long roomId,
+        @NotNull @FutureOrPresent LocalDate date,
+        @NotNull LocalTime startTime,
+        @NotNull LocalTime endTime
+) {}
+```
+
+## Do not
+
+- Put business logic in controllers or repositories
+- Use Spanish for class/method/field names
+- Ship public API methods without Javadoc
+- Use mutable POJOs for DTOs when a record suffices
+- Return JPA entities from REST endpoints
